@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    :root {
+      --bg:#1f2532;
+      --card:#2d334c;
+      --accent:#7c5aff;
+      --text:#e8ecf8;
+      --radius:1rem;
+      --shadow:0 20px 40px -10px rgba(31,37,50,.6);
+      font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    body {
+      background: linear-gradient(135deg,#0f1324 0%,#1f2532 70%);
+      min-height:100vh;
+      margin:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1rem;
+      color: var(--text);
+    }
+    .calculator {
+      width: 320px;
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 1rem;
+    }
+    .display {
+      background: rgba(255,255,255,.05);
+      padding: .75rem 1rem;
+      border-radius: .75rem;
+      position: relative;
+      font-size: 2rem;
+      line-height:1.1;
+      min-height: 72px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      word-wrap: break-word;
+    }
+    .history {
+      font-size: .75rem;
+      opacity: .6;
+      min-height: 16px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .current {
+      font-weight: 600;
+      margin-top: 2px;
+      overflow-x: auto;
+    }
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: .5rem;
+    }
+    button {
+      background: rgba(255,255,255,.08);
+      border: none;
+      padding: 1rem;
+      border-radius: .65rem;
+      font-size: 1.1rem;
+      cursor: pointer;
+      position: relative;
+      transition: transform .15s ease, background .15s ease;
+      color: var(--text);
+      font-weight: 500;
+      user-select: none;
+    }
+    button:active {
+      transform: scale(.97);
+    }
+    button.operator {
+      background: rgba(124,90,255,.95);
+      color: #fff;
+    }
+    button.span-2 {
+      grid-column: span 2;
+    }
+    button.clear {
+      background: #ff6b6b;
+      color: #fff;
+    }
+    button.delete {
+      background: #ffa94d;
+      color: #1f2532;
+    }
+    button.equal {
+      background: var(--accent);
+      color: #fff;
+      grid-column: span 2;
+    }
+    .small {
+      font-size: .85rem;
+      opacity: .8;
+    }
+    
+    @media (max-width: 400px) {
+      .calculator { width: 100%; }
+      .display { font-size: 1.75rem; }
+      button { padding: .85rem; font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="calculator" aria-label="Calculator">
+    <div class="display" aria-live="polite">
+      <div class="history" id="history">&nbsp;</div>
+      <div class="current" id="current">0</div>
+    </div>
+    <div class="keys">
+      <button class="clear" data-action="clear" aria-label="Clear all">AC</button>
+      <button class="delete" data-action="delete" aria-label="Delete last">DEL</button>
+      <button data-action="percent" aria-label="Percent">%</button>
+      <button class="operator" data-action="divide" aria-label="Divide">÷</button>
+
+      <button data-digit="7" aria-label="Seven">7</button>
+      <button data-digit="8" aria-label="Eight">8</button>
+      <button data-digit="9" aria-label="Nine">9</button>
+      <button class="operator" data-action="multiply" aria-label="Multiply">×</button>
+
+      <button data-digit="4" aria-label="Four">4</button>
+      <button data-digit="5" aria-label="Five">5</button>
+      <button data-digit="6" aria-label="Six">6</button>
+      <button class="operator" data-action="subtract" aria-label="Subtract">−</button>
+
+      <button data-digit="1" aria-label="One">1</button>
+      <button data-digit="2" aria-label="Two">2</button>
+      <button data-digit="3" aria-label="Three">3</button>
+      <button class="operator" data-action="add" aria-label="Add">+</button>
+
+      <button data-digit="0" class="span-2" aria-label="Zero">0</button>
+      <button data-digit="." aria-label="Decimal point">.</button>
+      <button class="equal" data-action="equals" aria-label="Equals">=</button>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const historyEl = document.getElementById('history');
+      const currentEl = document.getElementById('current');
+      let current = '0';
+      let previous = '';
+      let operation = null;
+      let justEvaluated = false;
+
+      function updateDisplay() {
+        currentEl.textContent = current;
+        historyEl.textContent = previous + (operation ? ' ' + operationSymbol(operation) : '');
+      }
+
+      function operationSymbol(op) {
+        switch(op){
+          case 'add': return '+';
+          case 'subtract': return '−';
+          case 'multiply': return '×';
+          case 'divide': return '÷';
+          case 'percent': return '%';
+          default: return '';
+        }
+      }
+
+      function appendDigit(d) {
+        if (justEvaluated) {
+          current = '0';
+          justEvaluated = false;
+        }
+        if (d === '.' && current.includes('.')) return;
+        if (current === '0' && d !== '.') current = d;
+        else current += d;
+      }
+
+      function chooseOperation(op) {
+        if (op === 'percent') {
+          
+          current = String(parseFloat(current || '0') / 100);
+          return;
+        }
+        if (current === '') return;
+        if (previous !== '') {
+          compute();
+        }
+        operation = op;
+        previous = current;
+        current = '0';
+      }
+
+      function clearAll() {
+        current = '0';
+        previous = '';
+        operation = null;
+      }
+
+      function deleteLast() {
+        if (justEvaluated) {
+          current = '0';
+          justEvaluated = false;
+          return;
+        }
+        if (current.length === 1) current = '0';
+        else current = current.slice(0, -1);
+      }
+
+      function compute() {
+        let a = parseFloat(previous);
+        let b = parseFloat(current);
+        if (isNaN(a) || isNaN(b)) return;
+        let result;
+        switch(operation) {
+          case 'add': result = a + b; break;
+          case 'subtract': result = a - b; break;
+          case 'multiply': result = a * b; break;
+          case 'divide':
+            if (b === 0) {
+              alert("Division by zero"); result = '0'; break;
+            }
+            result = a / b; break;
+          default: return;
+        }
+        result = Math.round((result + Number.EPSILON) * 1e12) / 1e12; // trim floating artifacts
+        current = String(result);
+        previous = '';
+        operation = null;
+        justEvaluated = true;
+      }
+
+      document.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.digit) {
+            appendDigit(btn.dataset.digit);
+          } else if (btn.dataset.action) {
+            const act = btn.dataset.action;
+            if (act === 'clear') clearAll();
+            else if (act === 'delete') deleteLast();
+            else if (act === 'equals') compute();
+            else chooseOperation(act);
+          }
+          updateDisplay();
+        });
+      });
+
+      
+      window.addEventListener('keydown', e => {
+        if ((e.key >= '0' && e.key <= '9') || e.key === '.') {
+          appendDigit(e.key);
+        } else if (e.key === '+' ) chooseOperation('add');
+        else if (e.key === '-' ) chooseOperation('subtract');
+        else if (e.key === '*' ) chooseOperation('multiply');
+        else if (e.key === '/' ) chooseOperation('divide');
+        else if (e.key === '%' ) chooseOperation('percent');
+        else if (e.key === 'Enter' || e.key === '=') compute();
+        else if (e.key === 'Backspace') deleteLast();
+        else if (e.key.toLowerCase() === 'c') clearAll();
+        else return;
+        e.preventDefault();
+        updateDisplay();
+      });
+
+      
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
